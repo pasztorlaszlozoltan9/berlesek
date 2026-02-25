@@ -1,0 +1,139 @@
+
+2026/02/25
+
+Backend
+Frontend
+
+-------------------------------
+
+Backend:
+
+berlesek
+
+create-sipere
+
+node op make:model berles -a
+berless (többesszám angol miatt)
+
+megoldás:
+node op make:model berles berlesek -a
+
+Feladat pdf-ben csatolva!
+
+npm create sipere@latest
+
+node op make:model berles berlesek -a
+
+
+berlesek/
+
+Feladat			SEQUELIZE
+DateTime		DATE
+DATE			DATEONLY
+
+/models/berles.js:
+
+const Berles = sequelize.define('berlesek', {
+    uid: { type: DataTypes.INTEGER, allowNull: false },
+    Paintingid: { type: DataTypes.INTEGER, allowNull: false },
+    startDate: { type: DataTypes.DATE, allowNull: false },
+    endDate: { type: DataTypes.DATE, allowNull: false },
+    dailyPrice: { type: DataTypes.INTEGER, allowNull: false },
+    totalPrice: {
+        type: DataTypes.VIRTUAL,
+        get(){
+            const start = new Date(this.startDate)
+            const end = new Date(this.endDate)
+            const diffDate = end - start
+            const diffDays = Math.ceil( diffDate / (1000*60*60*24))
+            return this.dailyPrice * (diffDays + 1);
+        }
+    }
+},
+    {
+        timestamps: true,
+        freezeTableName: true
+    })
+
+export default Berles
+-----------------------------
+
+/controllers/berlesController.js
+
+ async tryStore (post metódus):
+ async tryStore(req, res) {
+        const { uid, paintingId, startDate, endDate, dailyPrice } = req.body
+
+        //A bérlés kezdete nem lehet korábbi, mint a holnapi nap.
+        const start = new Date(startDate)
+        const end = new Date(endDate)
+        const holnap = new Date()
+        holnap.setHours(0, 0, 0, 0)
+        holnap.setDate(holnap.getDate() + 1)
+
+        if (start < holnap) {
+            throw new Error('Hiba! A kezdő dátum minimum holnapi kell, hogy legyen! ')
+        }
+
+        //A bérlés időtartama legalább 3 nap kell legyen.
+        const diffDate = end - start
+        const diffDays = Math.ceil(diffDate / (1000 * 60 * 60 * 24))
+        if (diffDays < 3) {
+            throw new Error('Hiba! Minimum 3 napra bérelhető!')
+        }
+
+        //A bérlés időtartama legfeljebb 90 nap lehet.
+        if (diffDays > 90) {
+            throw new Error('Hiba! Maximum 90 napra bérelhető!')
+        }
+
+        //Ugyanazt a festményt az adott időszakban nem lehet többször lefoglalni.
+        const overlap = await Berles.findOne(
+            {
+                where: {
+                    paintingId: paintingId,
+                    startDate: {[Op.lt]: endDate},
+                    endDate: {[Op.gt]: startDate}
+                }
+            }
+        )
+
+        if(overlap){
+            throw new Error('Hiba! Átfedés van a foglalásban!')
+        }
+
+
+
+        const berles = await Berles.create(req.body)
+        res.status(201)
+        res.json({
+            success: true,
+            data: berles
+        })
+    },
+ 
+
+-------------------------------------
+
+node op migrate
+npm run dev
+
+végpontok ellenörzése Insomniában
+Bérlés hozzáadása:
+Insomnia: 
+ POST HTTP Request
+	{
+	"uid": 1,
+	"paintingId": 2,
+	"startDate": "2026-02-26",
+	"endDate": "2026-02-28",
+	"dailyPrice": 4	
+}
+ RES Parancs:
+	res post :8000/api/berlesek uid=1 paintingId=2 startDate=2026-02-26 endDate=2026-02-28 dailyprice=4
+
+
+<valami>
+lt (less than) gt(greater than)
+
+&lt;	&gt;
